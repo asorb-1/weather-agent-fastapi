@@ -1,5 +1,6 @@
 import json
 from itertools import count
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -44,6 +45,38 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
 @pytest.mark.parametrize("path", ["/chat", "/chat/stream"])
 def test_empty_message_is_rejected(path):
     assert client.post(path, json={"message": ""}).status_code == 422
+
+
+@pytest.fixture
+def model_invoke(fake_llm):
+    model = Mock()
+    model.ainvoke = AsyncMock(return_value=AIMessage(content="Lisbon"))
+    fake_llm(model)
+    return model.ainvoke
+
+
+@pytest.mark.parametrize("path", ["/chat", "/chat/stream"])
+@pytest.mark.parametrize("message", ["   ", "\t\n", "\u3000"], ids=["spaces", "tab-newline", "full-width"])
+def test_blank_message_is_rejected(path, message, model_invoke):
+    response = client.post(path, json={"message": message})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "message"]
+    model_invoke.assert_not_awaited()
+
+
+@pytest.mark.parametrize("path", ["/chat", "/chat/stream"])
+def test_valid_message_keeps_whitespace(path, model_invoke):
+    message = "  Lisbon\n"
+    response = client.post(path, json={"message": message})
+
+    assert response.status_code == 200
+    model_invoke.assert_awaited_once()
+    assert model_invoke.await_args.args[0][-1].content == message
+    if path == "/chat":
+        assert response.json() == {"answer": "Lisbon"}
+    else:
+        assert parse_sse(response.text)[-1] == ("done", {})
 
 
 @pytest.mark.parametrize("path", ["/chat", "/chat/stream"])

@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage, ToolMessage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.agents.graph import graph
 from app.core.config import settings
@@ -17,6 +17,13 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=settings.MAX_MESSAGE_LENGTH)
+
+    @field_validator("message")
+    @classmethod
+    def check_message(cls, value: str) -> str:
+        if value.strip() == "":
+            raise ValueError("Message cannot be blank")
+        return value
 
 
 class ChatResponse(BaseModel):
