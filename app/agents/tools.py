@@ -4,6 +4,7 @@ import httpx
 from langchain_core.tools import tool
 
 from app.core.config import settings
+from app.core.study_trace import trace
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ async def get_weather(city: str) -> str:
     """Get the current weather for a city."""
     try:
         async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT) as client:
+            trace("get_weather", "look up city coordinates")
             geo = await client.get(GEOCODING_URL, params={"name": city, "count": 1})
             geo.raise_for_status()
             results = geo.json().get("results")
@@ -27,6 +29,7 @@ async def get_weather(city: str) -> str:
                 return f"Could not find a city called '{city}'."
             place = results[0]
 
+            trace("get_weather", "fetch temperature and wind speed")
             forecast = await client.get(
                 FORECAST_URL,
                 params={

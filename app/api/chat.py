@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.agents.graph import graph
 from app.core.config import settings
+from app.core.study_trace import trace
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ GRAPH_CONFIG = {"recursion_limit": settings.AGENT_RECURSION_LIMIT}
 
 @router.post("", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
+    trace("POST /chat", "start graph")
     try:
         result = await graph.ainvoke(
             {"messages": [HumanMessage(request.message)]},
@@ -46,6 +48,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
         logger.exception("Agent failed")
         raise HTTPException(status_code=502, detail="The agent failed to produce an answer.")
 
+    trace("POST /chat", "return final answer")
     return ChatResponse(answer=result["messages"][-1].text)
 
 

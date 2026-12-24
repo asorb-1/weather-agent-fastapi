@@ -8,6 +8,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from app.agents.state import AgentState
 from app.agents.tools import TOOLS
 from app.core.config import settings
+from app.core.study_trace import ENABLED, trace
 
 SYSTEM_PROMPT = (
     "You are a helpful assistant. "
@@ -30,7 +31,11 @@ def get_llm():
 # --- Graph ------------------------------------------------------------------
 
 async def agent(state: AgentState) -> dict:
+    if ENABLED:
+        history = " -> ".join(type(msg).__name__ for msg in state["messages"])
+        trace("agent", history)
     response = await get_llm().ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+    trace("agent", "request tools" if response.tool_calls else "return text")
     return {"messages": [response]}
 
 
